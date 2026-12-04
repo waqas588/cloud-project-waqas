@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeGuardian Technical Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- Chart.js for beautiful charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- Sidebar Navigation -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <span class="logo-icon">🛡️</span>
+      <h1>CodeGuardian</h1>
+    </div>
+    <ul class="sidebar-menu">
+      <li class="menu-item active" data-tab="dashboard">
+        <button>📊 Dashboard</button>
+      </li>
+      <li class="menu-item" data-tab="scan-center">
+        <button>🚀 Scan Center</button>
+      </li>
+      <li class="menu-item" data-tab="remediation-center">
+        <button>🔧 Remediation Center</button>
+      </li>
+      <li class="menu-item" data-tab="system-status">
+        <button>⚙️ System Status</button>
+      </li>
+      <li class="menu-item" data-tab="config">
+        <button>🔧 Config Settings</button>
+      </li>
+    </ul>
+    <div class="sidebar-footer">
+      <div>Status: <span id="sidebar-aws-status" class="badge badge-low">Checking...</span></div>
+      <div style="margin-top: 4px; font-size: 11px;">AWS Account: <span id="sidebar-aws-account">N/A</span></div>
+      <div style="font-size: 11px;">Agent Version: 1.0.0</div>
+    </div>
+  </div>
+
+  <!-- Main Content Area -->
+  <div class="main-content">
+    <header>
+      <h2 id="page-title">Dashboard</h2>
+      <div class="header-actions">
+        <div class="sim-mode-container">
+          <span>Simulation Mode</span>
+          <label class="switch">
+            <input type="checkbox" id="sim-mode-toggle" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <button id="header-scan-btn" class="btn btn-primary btn-sm">⚡ Run Quick Scan</button>
+      </div>
+    </header>
+
+    <div class="content-body">
+      
+      <!-- TAB 1: DASHBOARD OVERVIEW -->
+      <div id="tab-dashboard" class="tab-content active">
+        <!-- Stats Cards Grid -->
+        <div class="stats-grid">
+          <div class="card">
+            <span class="card-icon">🎯</span>
+            <div class="card-title">Security Score</div>
+            <div class="card-value" id="stat-score">--</div>
+            <div class="card-desc">Based on compliance scan</div>
+          </div>
+          <div class="card">
+            <span class="card-icon">🔴</span>
+            <div class="card-title">Active Issues</div>
+            <div class="card-value" id="stat-vulnerabilities">0</div>
+            <div class="card-desc" id="stat-vuln-desc">0 Critical, 0 High</div>
+          </div>
+          <div class="card">
+            <span class="card-icon">✅</span>
+            <div class="card-title">Remediation Rate</div>
+            <div class="card-value" id="stat-remediations">--</div>
+            <div class="card-desc" id="stat-rem-desc">0 resolved, 0 failed</div>
+          </div>
+          <div class="card">
+            <span class="card-icon">📡</span>
+            <div class="card-title">AWS Environment</div>
+            <div class="card-value" id="stat-region" style="font-size: 20px; font-weight: 600; padding: 6px 0;">--</div>
+            <div class="card-desc" id="stat-account-desc">No active connection</div>
+          </div>
+        </div>
+
+        <div class="dashboard-row">
+          <!-- Vulnerability Chart -->
+          <div class="widget">
+            <div class="widget-title">Vulnerability Trends & Distribution</div>
+            <div style="position: relative; height: 300px; width: 100%; display: flex; justify-content: center; align-items: center;">
+              <canvas id="vulnChart"></canvas>
+            </div>
+          </div>
+          
+          <!-- Quick Status Score Circle -->
+          <div class="widget" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div class="widget-title">Posture Health</div>
+            <div class="score-widget">
+              <div class="score-circle" id="score-radial-progress">
+                <span class="score-text" id="score-radial-text">--</span>
+              </div>
+              <p style="text-align: center; font-size: 14px; color: var(--text-secondary); margin-top: 8px;" id="score-radial-desc">
+                Scan AWS resources to calculate score.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Findings Table -->
+        <div class="widget">
+          <div class="widget-title">
+            Recent Vulnerabilities
+            <span id="scan-time-indicator">Last scanned: Never</span>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vulnerability ID</th>
+                  <th>Service</th>
+                  <th>Resource ID</th>
+                  <th>Risk Score</th>
+                  <th>Severity</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-vuln-table">
+                <tr>
+                  <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                    No scan data available. Go to <strong>Scan Center</strong> to run a scan.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: SCAN CENTER -->
+      <div id="tab-scan-center" class="tab-content">
+        <div class="control-panel">
+          <!-- Scan Config Form -->
+          <div class="widget">
+            <div class="widget-title">Scan Configuration</div>
+            
+            <div class="form-group">
+              <label>AWS Services to Scan</label>
+              <div class="checkbox-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="scan-service-s3" checked>
+                  S3 Buckets
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="scan-service-iam" checked>
+                  IAM Policies
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="scan-service-secrets" checked>
+                  Secrets Manager
+                </label>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label>Scan Controls</label>
+              <div class="checkbox-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="scan-control-dryrun">
+                  Dry Run (Scan only, no fixes)
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="scan-control-approve" checked>
+                  Auto-Approve Remediation
+                </label>
+              </div>
+            </div>
+
+            <button id="start-scan-btn" class="btn btn-primary" style="width: 100%; margin-top: 16px;">
+              🚀 Start Security Scan
+            </button>
+          </div>
+
+          <!-- Live Logging View -->
+          <div class="widget" style="display: flex; flex-direction: column;">
+            <div class="widget-title">
+              Live Scanner Logs
+              <button id="clear-logs-btn" class="btn btn-secondary btn-sm">Clear</button>
+            </div>
+            <div class="terminal" id="log-terminal">
+              <div class="terminal-header">
+                <div class="terminal-dots">
+                  <div class="terminal-dot dot-red"></div>
+                  <div class="terminal-dot dot-yellow"></div>
+                  <div class="terminal-dot dot-green"></div>
+                </div>
+                <span>codeguardian-logs</span>
+              </div>
+              <div class="log-entry log-info">System idle. Ready to initiate scan...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: REMEDIATION CENTER -->
+      <div id="tab-remediation-center" class="tab-content">
+        <div class="widget">
+          <div class="widget-title">Vulnerability Remediation Center</div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vulnerability ID</th>
+                  <th>Service</th>
+                  <th>Resource ID</th>
+                  <th>Issue</th>
+                  <th>Severity</th>
+                  <th>Remediation Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="remediation-table-body">
+                <tr>
+                  <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                    No scan data available. Run a scan to fetch remediations.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: SYSTEM STATUS -->
+      <div id="tab-system-status" class="tab-content">
+        <div class="widget">
+          <div class="widget-title">
+            AWS & AI Agent Setup Validation
+            <button id="refresh-status-btn" class="btn btn-secondary btn-sm">Run Setup Diagnostics</button>
+          </div>
+          <div class="status-checks-list" id="status-checks-container">
+            <div style="text-align: center; color: var(--text-muted); padding: 32px;">
+              Click 'Run Setup Diagnostics' to verify environment settings.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: CONFIG SETTINGS -->
+      <div id="tab-config" class="tab-content">
+        <div class="widget" style="max-width: 700px;">
+          <div class="widget-title">System Settings</div>
+          
+          <div class="form-group">
+            <label for="config-agent-name">Agent Name</label>
+            <input type="text" id="config-agent-name" value="CodeGuardian">
+          </div>
+          
+          <div class="form-group">
+            <label for="config-nova-model">Amazon Bedrock Nova Model ID</label>
+            <input type="text" id="config-nova-model" value="amazon.nova-pro-v1:0">
+          </div>
+
+          <div class="form-group">
+            <label for="config-region">AWS Region</label>
+            <input type="text" id="config-region" value="us-east-1">
+          </div>
+
+          <div class="form-group">
+            <label for="config-interval">Monitoring Scan Interval (Minutes)</label>
+            <input type="text" id="config-interval" value="60">
+          </div>
+
+          <div class="form-group">
+            <label>Auto-Remediation Behavior</label>
+            <div class="checkbox-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="config-auto-remediate" checked>
+                Enable Auto-Remediation
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="config-require-approval" checked>
+                Require Manual Approval for Critical Issues
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="config-slack-url">Slack Integration Webhook URL</label>
+            <input type="text" id="config-slack-url" value="" placeholder="https://hooks.slack.com/services/...">
+          </div>
+
+          <button id="save-config-btn" class="btn btn-primary">💾 Save Configuration</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- DETAILED FINDINGS MODAL -->
+  <div class="modal" id="vuln-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title">🛡️ Vulnerability Detail</h3>
+        <button class="close-btn" id="close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        
+        <div class="nova-score-container">
+          <div class="modal-section" style="flex-grow: 1;">
+            <span class="modal-section-title">Resource Target</span>
+            <div class="modal-section-value" id="modal-resource">--</div>
+          </div>
+          <div class="modal-section" style="width: 120px; text-align: center;">
+            <span class="modal-section-title">Nova Risk Score</span>
+            <div class="nova-score-badge badge-critical" id="modal-score">--</div>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <span class="modal-section-title">Security Violation</span>
+          <div class="modal-section-value" id="modal-issue" style="font-weight: 600;">--</div>
+        </div>
+
+        <div class="modal-section">
+          <span class="modal-section-title">🧠 Amazon Nova AI Risk Analysis & Business Impact</span>
+          <div class="modal-section-value" id="modal-impact">--</div>
+        </div>
+
+        <div class="modal-section">
+          <span class="modal-section-title">Remediation Steps</span>
+          <div class="modal-section-value code" id="modal-steps">--</div>
+        </div>
+
+        <div class="modal-section" id="modal-rollback-section">
+          <span class="modal-section-title">Rollback Strategy</span>
+          <div class="modal-section-value code" id="modal-rollback">--</div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button id="modal-remediate-btn" class="btn btn-primary btn-sm">Fix Vulnerability</button>
+        <button class="btn btn-secondary btn-sm" id="close-modal-btn2">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main JavaScript File -->
+  <script src="/static/app.js"></script>
+</body>
+</html>

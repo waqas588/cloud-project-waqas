@@ -25,7 +25,8 @@ logger = setup_logger(__name__)
 
 def print_banner():
     """Display CodeGuardian banner"""
-    banner = """
+    try:
+        banner = """
     ╔═══════════════════════════════════════════════════════════╗
     ║                                                           ║
     ║   █████╗  █████╗  ██████╗  ███████╗                     ║
@@ -39,8 +40,13 @@ def print_banner():
     ║   AWS AI Agent Hackathon 2025                           ║
     ║                                                           ║
     ╚═══════════════════════════════════════════════════════════╝
-    """
-    console.print(banner, style="bold cyan")
+        """
+        console.print(banner, style="bold cyan")
+    except Exception:
+        # Fallback to plain ASCII if console encoding fails on Windows
+        print("=========================================================")
+        print("   CODEGUARDIAN - Autonomous AWS Security & Compliance   ")
+        print("=========================================================")
 
 
 @click.group()
@@ -292,5 +298,40 @@ def demo():
         sys.exit(1)
 
 
+@cli.command()
+@click.option('--host', default='127.0.0.1', help='Host to bind the server to')
+@click.option('--port', default=8000, help='Port to run the dashboard on')
+def dashboard(host, port):
+    """Start the CodeGuardian Technical Dashboard Web App"""
+    console.print("\n[bold green]Starting CodeGuardian Technical Dashboard...[/bold green]")
+    console.print(f"  URL: [bold cyan]http://{host}:{port}[/bold cyan]\n")
+    
+    # Auto-open browser
+    import webbrowser
+    url = f"http://{host}:{port}"
+    
+    try:
+        # Import and run backend API
+        from dashboard_api import start_server
+        # Open browser in a separate thread or call it just before starting uvicorn
+        def open_browser():
+            import time
+            time.sleep(1.0)
+            webbrowser.open(url)
+            
+        import threading
+        threading.Thread(target=open_browser, daemon=True).start()
+        
+        start_server(host=host, port=port)
+        
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Dashboard server stopped by user[/yellow]")
+    except Exception as e:
+        console.print(f"[red]Dashboard error: {str(e)}[/red]")
+        logger.error(f"Dashboard error: {str(e)}", exc_info=True)
+        sys.exit(1)
+
+
 if __name__ == '__main__':
     cli()
+
